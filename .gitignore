@@ -1,0 +1,26 @@
+# Compiled output
+out/
+target/
+.shadow-cljs/
+.cpcache/
+
+# Node modules
+node_modules/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.lsp/
+.clj-kondo/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# REPL history
+.nrepl-port
+.nrepl-history

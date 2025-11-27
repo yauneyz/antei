@@ -1,0 +1,21 @@
+{:deps {:aliases [:dev]}
+
+ :dev-http {8081 "resources/public/"}
+
+ :npm-deps {"jsdom" "^23.0.0"
+            "@testing-library/react" "^14.0.0"
+            "@testing-library/user-event" "^14.5.1"
+            "@testing-library/dom" "^9.3.3"}
+
+ :nrepl {:port 8778
+         :middleware [refactor-nrepl.middleware/wrap-refactor
+                      cider.nrepl/cider-middleware]}
+
+ :builds
+ {;; Unit tests for antei itself
+  :test {:target :node-test
+         :output-to "out/antei-tests.js"
+         :autorun true
+         :devtools {:enabled true
+                    :console {:support-color true}}
+         :ns-regexp "-test$"}}}

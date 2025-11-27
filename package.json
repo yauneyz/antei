@@ -1,0 +1,15 @@
+{
+  "name": "antei",
+  "version": "0.1.0",
+  "description": "A ClojureScript testing library for re-frame applications",
+  "private": true,
+  "dependencies": {
+    "jsdom": "^23.0.0",
+    "@testing-library/react": "^14.0.0",
+    "@testing-library/user-event": "^14.5.1",
+    "@testing-library/dom": "^9.3.3"
+  },
+  "devDependencies": {
+    "shadow-cljs": "^2.28.0"
+  }
+}
