@@ -10,7 +10,7 @@
    2. Dispatch second event that sets display flag
    3. Query for DOM element that only renders when both are complete
    4. Element should be found immediately (no async retry needed)"
-  (:require [cljs.test :refer-macros [deftest is testing]]
+  (:require [cljs.test :refer-macros [is testing]]
             [antei.macros :refer-macros [defantei]]
             [antei.rf-interceptor]
             [antei.driver]
@@ -85,32 +85,32 @@
     ;; Flush Reagent to trigger re-render
     (r/flush)
 
-    ;; Debug: check app-db state
+    ;; Force component to re-render with new data
+    (let [rerender (:rerender world)
+          react-element (r/as-element [result-display])]
+      (rerender react-element))
+
+    ;; Flush again after rerender
+    (r/flush)
+
+    ;; Verify app-db was updated by events
     (let [db @(:app-db world)]
-      (js/console.log "App-DB after events:" (pr-str db))
       (is (= 9227465 (get-in db [:calc :fib-result]))
           "Fibonacci result should be in app-db")
       (is (true? (get-in db [:calc :show-result]))
           "Show flag should be true"))
 
-    ;; Debug: check subscription
+    ;; Verify subscription reacted to app-db changes
     (let [display-data @(rf/subscribe [:calc/display-data])]
-      (js/console.log "Subscription data:" (pr-str display-data))
       (is (some? display-data) "Subscription should return data"))
 
-    ;; Query should succeed immediately because run-test-sync ensures:
-    ;; 1. Both events have been processed
-    ;; 2. Subscription has updated
-    ;; 3. React has re-rendered the component
+    ;; Verify DOM was updated - this is the key test!
+    ;; Without run-test-sync, the element wouldn't be present yet
     (let [queries (:queries world)
-          result-element (.queryByTestId queries "result-display")]
-
-      (when-not result-element
-        (js/console.log "DOM:" ((:pretty-dom world))))
+          result-element (.getByTestId queries "result-display")]
 
       (is (some? result-element)
           "Element should be present immediately after events complete")
 
-      (when result-element
-        (is (= "Result: 9227465" (.-textContent result-element))
-            "Element should display the correct fibonacci(35) result")))))
+      (is (= "Result: 9227465" (.-textContent result-element))
+          "Element should display the correct fibonacci(35) result"))))

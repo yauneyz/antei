@@ -1,0 +1,1 @@
+["^ ","~$min-resize-width",["^ ","~:row",15,"~:col",1,"~:name","^0","~:ns","~$app.components.Window","~:top-ns","^5","~:type","~:pos-int"],"~$Window",["^ ","^1",17,"^2",1,"~:fixed-arities",["~#set",[1]],"^3","^9","^4","^5","^6","^5","^7","~:fn"],"~:filename","/home/zac/development/clojure/owl/electron/src/app/components/Window.cljs"]

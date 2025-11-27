@@ -1,0 +1,2 @@
+{:lint-as {antei.core/defantei clojure.test/deftest}
+ :linters {:unresolved-symbol {:exclude [(world)]}}}

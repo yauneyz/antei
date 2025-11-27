@@ -1,0 +1,1 @@
+["^ ","~$send-key",["^ ","~:row",40,"~:col",1,"~:fixed-arities",["~#set",[2]],"~:name","^0","~:ns","~$integration.cases.keybindings-test","~:top-ns","^7","~:type","~:fn"],"~:filename","/home/zac/development/clojure/owl/electron/test/antei/keybindings_test.cljs"]
