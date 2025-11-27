@@ -12,6 +12,7 @@ node_modules/
 *.iml
 .vscode/
 .lsp/
+.clj-kondo/.cache
 
 # OS
 .DS_Store

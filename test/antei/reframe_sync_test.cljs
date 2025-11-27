@@ -1,22 +1,24 @@
 (ns antei.reframe-sync-test
   "Stress test for re-frame event/subscription/DOM synchronization.
 
-   This test verifies that `run-test-sync` properly ensures re-frame events
-   are fully processed (including expensive computations, subscription updates,
-   and React re-renders) before queries run.
+   This test verifies that the action macro's auto-stabilization ensures:
+   - Re-frame events are fully processed (including expensive computations)
+   - Subscriptions update and propagate to components
+   - React re-renders components with new state
+   - DOM queries find elements immediately after actions
 
    The test flow:
-   1. Dispatch event that does expensive fibonacci calculation
-   2. Dispatch second event that sets display flag
-   3. Query for DOM element that only renders when both are complete
-   4. Element should be found immediately (no async retry needed)"
+   1. Click button that dispatches fibonacci calculation event
+   2. Events fire, subscriptions update, DOM renders
+   3. Query for result element - should be found immediately"
   (:require [cljs.test :refer-macros [is testing]]
             [antei.macros :refer-macros [defantei]]
             [antei.rf-interceptor]
             [antei.driver]
+            [antei.queries :as q]
+            [antei.actions :as act]
             [re-frame.core :as rf]
-            [reagent.core :as r]
-            [day8.re-frame.test :as rf-test]))
+            [reagent.core :as r]))
 
 
 (def rtl (js/require "@testing-library/react"))
@@ -33,13 +35,22 @@
     (+ (fibonacci (- n 1))
        (fibonacci (- n 2)))))
 
-(defn result-display
-  "Component that only renders when both calculation is done AND display flag is set."
+(defn test-component
+  "Test component with a button that triggers expensive re-frame computation."
   []
   (let [display-data @(rf/subscribe [:calc/display-data])]
-    (when (:show? display-data)
-      [:div {:data-testid "result-display"}
-       (str "Result: " (:value display-data))])))
+    [:div
+     ;; Button that triggers the fibonacci calculation when clicked
+     [:button {:data-testid "calc-button"
+               :on-click #(do
+                           (rf/dispatch [:calc/start 35])
+                           (rf/dispatch [:calc/display]))}
+      "Calculate Fibonacci"]
+
+     ;; Result only renders when both calculation is done AND display flag is set
+     (when (:show? display-data)
+       [:div {:data-testid "result-display"}
+        (str "Result: " (:value display-data))])]))
 
 ;; =============================================================================
 ;; Re-frame Events and Subscriptions
@@ -73,25 +84,18 @@
 ;; =============================================================================
 
 (defantei reframe-sync-stress-test
-  {:root result-display}
+  {:root test-component}
 
-  (testing "run-test-sync ensures events complete before queries"
-    ;; Dispatch expensive calculation (fib(35) takes ~100-200ms)
-    (rf/dispatch-sync [:calc/start 35])
+  (testing "action macro auto-stabilizes after user interactions"
+    ;; Find and click the button - action macro handles all stabilization
+    (let [button (.getByTestId (:queries world) "calc-button")]
+      (act/click world button))
 
-    ;; Dispatch display flag
-    (rf/dispatch-sync [:calc/display])
-
-    ;; Flush Reagent to trigger re-render
-    (r/flush)
-
-    ;; Force component to re-render with new data
-    (let [rerender (:rerender world)
-          react-element (r/as-element [result-display])]
-      (rerender react-element))
-
-    ;; Flush again after rerender
-    (r/flush)
+    ;; After the action completes, the world is fully stabilized:
+    ;; - Events have been processed (including expensive fibonacci calculation)
+    ;; - Subscriptions have updated
+    ;; - Components have re-rendered
+    ;; - DOM reflects the new state
 
     ;; Verify app-db was updated by events
     (let [db @(:app-db world)]
@@ -105,12 +109,10 @@
       (is (some? display-data) "Subscription should return data"))
 
     ;; Verify DOM was updated - this is the key test!
-    ;; Without run-test-sync, the element wouldn't be present yet
-    (let [queries (:queries world)
-          result-element (.getByTestId queries "result-display")]
-
+    ;; The action macro's auto-stabilization ensures the element is present
+    (let [result-element (.getByTestId (:queries world) "result-display")]
       (is (some? result-element)
-          "Element should be present immediately after events complete")
+          "Element should be present immediately after action completes")
 
       (is (= "Result: 9227465" (.-textContent result-element))
           "Element should display the correct fibonacci(35) result"))))

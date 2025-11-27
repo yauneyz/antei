@@ -26,7 +26,12 @@
 
   Usage: `(action world (click element))`.
   Expands to a promise that resolves with the updated world.
-  Automatically qualifies the action symbol with `antei.actions`."
+  Automatically qualifies the action symbol with `antei.actions`.
+
+  After the action executes, automatically stabilizes the world to ensure:
+  - Re-frame subscriptions have propagated
+  - Components have re-rendered with new state
+  - DOM queries will see updated elements"
   [world-expr call]
   (let [call (ensure-list call "Action")
         fn-sym (first call)
@@ -34,7 +39,8 @@
         qualified (qualify "antei.actions" fn-sym)]
     `(antei.dsl/chain ~world-expr
                       (fn [world#]
-                        (~qualified world# ~@args)))))
+                        (-> (~qualified world# ~@args)
+                            (antei.dsl/chain antei.stabilize/stabilize!))))))
 
 
 (defmacro check
