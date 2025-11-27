@@ -10,8 +10,9 @@
             [clojure.string :as str]
             [antei.rf-interceptor :as rf-log]
             ;; Ensure critical handlers/subscriptions exist for tests.
-            [app.events.modals]
-            [app.subs.aggregator :as subs-agg]))
+            ;; [app.events.modals]
+            ;; [app.subs.aggregator :as subs-agg]
+            ))
 
 ;; =============================================================================
 ;; JSDOM Setup
@@ -46,7 +47,7 @@
 (defonce ^:private env-initialized?
   (do
     (rf-log/install!)
-    (subs-agg/initialize)
+    ;; (subs-agg/initialize)
     true))
 
 ;; =============================================================================

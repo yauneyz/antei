@@ -37,7 +37,7 @@ test/integration/
 ├── assertions.cljs    # Test assertions (sync + async will-* pattern)
 ├── rf_interceptor.cljs # Event logging
 ├── events.cljs        # Test-specific events
-└── macros.clj         # deftest-ui macro
+└── macros.clj         # defantei macro
 ```
 
 ## Running Tests
@@ -56,14 +56,14 @@ npm run test:int:watch
 
 ```clojure
 (ns integration.cases.my-test
-  (:require [integration.macros :refer-macros [deftest-ui-async]]
+  (:require [antei.macros :refer-macros [defantei-async]]
             [integration.queries :as q]
             [integration.actions :as act]
             [integration.assertions :as ia]
             [app.components.Frame])
   (:require-macros [integration.dsl :refer [->world action check check-async]]))
 
-(deftest-ui-async my-test-name
+(defantei-async my-test-name
   {:db-path "happy-path.edn"           ;; Load fixture
    :root app.components.Frame/Frame}   ;; Component to render
 
@@ -79,7 +79,7 @@ npm run test:int:watch
 
 ### The World Map
 
-The `world` binding is automatically provided in `deftest-ui` tests:
+The `world` binding is automatically provided in `defantei` tests:
 
 ```clojure
 {:root Frame                    ; Component being tested
@@ -226,7 +226,7 @@ Create EDN files in `test/integration/fixtures/`:
 Then reference in your test:
 
 ```clojure
-(deftest-ui my-test
+(defantei my-test
   {:db-path "my-fixture.edn"}
   ...)
 ```
@@ -291,7 +291,7 @@ All queries and assertions now use the unified async API with fast-path optimiza
 ## Example: Full Test (Unified Async API)
 
 ```clojure
-(deftest-ui-async map-modal-opens-from-control-nav
+(defantei-async map-modal-opens-from-control-nav
   {:db-path "happy-path.edn"
    :root app.components.Auth/App}
 

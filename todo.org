@@ -1,0 +1,1 @@
+- edn file path option should be absolute, since this is a library now; good error messages if we can't find the path we want

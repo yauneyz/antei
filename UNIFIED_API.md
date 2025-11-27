@@ -129,7 +129,7 @@ All async operations now check immediately first, only entering retry loop if ne
 ## Test Example
 
 ```clojure
-(deftest-ui-async map-modal-opens
+(defantei-async map-modal-opens
   {:db-path "happy-path.edn"
    :root App}
 

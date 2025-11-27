@@ -1,9 +1,10 @@
 (ns antei.macros
   "Macros for integration testing UI components."
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str]
+            [day8.re-frame.test :as rf-test]))
 
-(defmacro deftest-ui-sync
-  "Define a synchronous UI integration test.
+(defmacro defantei
+  "Define a UI integration test with re-frame synchronization.
 
    Options:
    - :db-path   - Path to EDN fixture file (relative to test/integration/fixtures/)
@@ -31,15 +32,16 @@
                         (antei.rf-interceptor/attach-to-world!))]
 
          (try
-           (day8.re-frame.test/run-test-sync
+           (rf-test/run-test-sync
              (do ~@body))
            (finally
              (antei.driver/cleanup-world! ~'world)))))))
 
-(defmacro deftest-ui-async
+(defmacro defantei-async
   "Define an async UI integration test (for tests with promises/async operations).
 
-   Same as deftest-ui but body can return promises."
+   Wraps body in run-test-sync to ensure re-frame events/subscriptions are fully
+   processed before assertions run."
   [test-name options & body]
   (let [db-path (:db-path options)
         root (or (:root options) 'app.components.Frame/Frame)
@@ -62,10 +64,10 @@
                ~'world (-> (antei.driver/create-world ~root (or initial-db# {}))
                           (antei.rf-interceptor/attach-to-world!))]
 
-           ;; Execute the test body directly (returns a promise chain from ->world)
-           ;; Don't use run-test-sync - it's for synchronous re-frame tests only
-           ;; and doesn't properly return/await promises
-           (-> (do ~@body)
+           ;; Wrap in run-test-sync to ensure re-frame events complete
+           ;; before queries run
+           (rf-test/run-test-sync
+             (-> (do ~@body)
                (.then (fn [result#]
                        (antei.driver/cleanup-world! ~'world)
                        (done#)
@@ -75,7 +77,7 @@
                           (js/console.error formatted-error#)
                           (antei.driver/cleanup-world! ~'world)
                           (done#)
-                          (throw e#))))))))))
+                          (throw e#)))))))))))
 
 (defmacro is-present
   "Assert that an element is present in the DOM."
