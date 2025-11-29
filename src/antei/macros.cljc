@@ -1,7 +1,5 @@
 (ns antei.macros
-  "Macros for integration testing UI components."
-  (:require [clojure.string :as str]
-            [day8.re-frame.test :as rf-test]))
+  "Macros for integration testing UI components.")
 
 (defmacro defantei
   "Define a UI integration test with re-frame synchronization.
@@ -9,39 +7,11 @@
    Options:
    - :db-path   - Path to EDN fixture file (relative to test/integration/fixtures/)
    - :root      - Root component to render (default: app.components.Frame/Frame)
-   - :timeout   - Test timeout in ms (default: 5000)"
-  [test-name options & body]
-  (let [db-path (:db-path options)
-        root (or (:root options) 'app.components.Frame/Frame)
-        timeout (or (:timeout options) 5000)]
-    `(cljs.test/deftest ~(with-meta test-name {:ui true})
-       (let [_# (antei.rf-interceptor/clear-log!)
+   - :timeout   - Test timeout in ms (default: 5000)
 
-             initial-db# ~(when db-path
-                            `(let [fs# (js/require "fs")
-                                   path# (js/require "path")
-                                   file-path# (.resolve path#
-                                                       (js/process.cwd)
-                                                       "test/integration/fixtures"
-                                                       ~db-path)
-                                   edn-str# (.readFileSync fs# file-path# "utf-8")
-                                   parsed# (cljs.reader/read-string edn-str#)]
-                               parsed#))
-
-             ~'world (-> (antei.driver/create-world ~root (or initial-db# {}))
-                        (antei.rf-interceptor/attach-to-world!))]
-
-         (try
-           (rf-test/run-test-sync
-             (do ~@body))
-           (finally
-             (antei.driver/cleanup-world! ~'world)))))))
-
-(defmacro defantei-async
-  "Define an async UI integration test (for tests with promises/async operations).
-
-   Wraps body in run-test-sync to ensure re-frame events/subscriptions are fully
-   processed before assertions run."
+   The macro automatically handles async operations through event tracking.
+   Actions are monitored for re-frame event dispatches, and the test only
+   proceeds after all events (including cascading events) have been processed."
   [test-name options & body]
   (let [db-path (:db-path options)
         root (or (:root options) 'app.components.Frame/Frame)
@@ -64,10 +34,10 @@
                ~'world (-> (antei.driver/create-world ~root (or initial-db# {}))
                           (antei.rf-interceptor/attach-to-world!))]
 
-           ;; Wrap in run-test-sync to ensure re-frame events complete
-           ;; before queries run
-           (rf-test/run-test-sync
-             (-> (do ~@body)
+           ;; The action macro handles event tracking and stabilization
+           ;; Events are tracked and must complete before stabilize! runs
+           (-> (do ~@body)
+               (antei.dsl/->promise)
                (.then (fn [result#]
                        (antei.driver/cleanup-world! ~'world)
                        (done#)
@@ -77,7 +47,7 @@
                           (js/console.error formatted-error#)
                           (antei.driver/cleanup-world! ~'world)
                           (done#)
-                          (throw e#)))))))))))
+                          (throw e#))))))))))
 
 (defmacro is-present
   "Assert that an element is present in the DOM."

@@ -13,10 +13,13 @@
    3. Query for result element - should be found immediately"
   (:require [cljs.test :refer-macros [is testing]]
             [antei.macros :refer-macros [defantei]]
+            [antei.dsl :refer-macros [->world action tap]]
+            [antei.sync]
+            [antei.stabilize]
             [antei.rf-interceptor]
             [antei.driver]
             [antei.queries :as q]
-            [antei.actions :as act]
+            [antei.actions :refer [click]]
             [re-frame.core :as rf]
             [reagent.core :as r]))
 
@@ -87,32 +90,39 @@
   {:root test-component}
 
   (testing "action macro auto-stabilizes after user interactions"
-    ;; Find and click the button - action macro handles all stabilization
-    (let [button (.getByTestId (:queries world) "calc-button")]
-      (act/click world button))
+    (println "Starting test")
+    ;; Click the button - action macro tracks events and stabilizes automatically
+    (let [result (->world world
+                   (action (click (.getByTestId ^js (:queries world) "calc-button")))
 
-    ;; After the action completes, the world is fully stabilized:
-    ;; - Events have been processed (including expensive fibonacci calculation)
-    ;; - Subscriptions have updated
-    ;; - Components have re-rendered
-    ;; - DOM reflects the new state
+                   ;; After the action completes, the world is fully stabilized:
+                   ;; - Events have been processed (including expensive fibonacci calculation)
+                   ;; - Subscriptions have updated
+                   ;; - Components have re-rendered
+                   ;; - DOM reflects the new state
 
-    ;; Verify app-db was updated by events
-    (let [db @(:app-db world)]
-      (is (= 9227465 (get-in db [:calc :fib-result]))
-          "Fibonacci result should be in app-db")
-      (is (true? (get-in db [:calc :show-result]))
-          "Show flag should be true"))
+                   (tap
+                     (println "TAP CALLBACK RUNNING!")
+                     ;; Verify app-db was updated by events
+                     (let [db @(:app-db world)]
+                       (println "DB in tap:" db)
+                       (is (= 9227465 (get-in db [:calc :fib-result]))
+                           "Fibonacci result should be in app-db")
+                       (is (true? (get-in db [:calc :show-result]))
+                           "Show flag should be true"))
 
-    ;; Verify subscription reacted to app-db changes
-    (let [display-data @(rf/subscribe [:calc/display-data])]
-      (is (some? display-data) "Subscription should return data"))
+                     ;; Verify subscription reacted to app-db changes
+                     (let [display-data @(rf/subscribe [:calc/display-data])]
+                       (is (some? display-data) "Subscription should return data"))
 
-    ;; Verify DOM was updated - this is the key test!
-    ;; The action macro's auto-stabilization ensures the element is present
-    (let [result-element (.getByTestId (:queries world) "result-display")]
-      (is (some? result-element)
-          "Element should be present immediately after action completes")
+                     ;; Verify DOM was updated - this is the key test!
+                     ;; The action macro's auto-stabilization ensures the element is present
+                     (let [result-element (.getByTestId ^js (:queries world) "result-display")]
+                       (is (some? result-element)
+                           "Element should be present immediately after action completes")
 
-      (is (= "Result: 9227465" (.-textContent result-element))
-          "Element should display the correct fibonacci(35) result"))))
+                       (is (= "Result: 9227465" (.-textContent result-element))
+                           "Element should display the correct fibonacci(35) result"))))]
+      (println "Result:" result)
+      (println "Is promise?" (instance? js/Promise result))
+      result)))

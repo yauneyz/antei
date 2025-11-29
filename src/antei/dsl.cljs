@@ -31,11 +31,17 @@
 
   Useful for logging side-effects in the middle of a pipeline."
   [world-or-promise step-fn]
+  (println "tap* called with world-or-promise:" world-or-promise)
   (chain world-or-promise
          (fn [world]
-           (-> (step-fn world)
-               (->promise)
-               (.then (fn [_] world))))))
+           (println "tap* inner function called with world:" world)
+           (let [result (step-fn world)]
+             (println "step-fn returned:" result)
+             (-> result
+                 (->promise)
+                 (.then (fn [_]
+                          (println "tap* returning world")
+                          world)))))))
 
 (defn realize
   "Ensure the input resolves to a world promise.

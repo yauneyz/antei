@@ -2,7 +2,9 @@
   "Macros for the UI integration DSL.
 
   These macros keep test bodies declarative by automatically threading
-  the world through actions and assertions while handling async results.")
+  the world through actions and assertions while handling async results."
+  #?(:cljs (:require [antei.sync]
+                     [antei.stabilize])))
 
 (defn- ensure-list
   "Ensure the form is a list so we can destructure the function call.
@@ -28,7 +30,10 @@
   Expands to a promise that resolves with the updated world.
   Automatically qualifies the action symbol with `antei.actions`.
 
-  After the action executes, automatically stabilizes the world to ensure:
+  The action is wrapped with event tracking that monitors all re-frame
+  dispatches and waits for them to complete before moving to stabilization.
+
+  After all events complete, automatically stabilizes the world to ensure:
   - Re-frame subscriptions have propagated
   - Components have re-rendered with new state
   - DOM queries will see updated elements"
@@ -39,7 +44,8 @@
         qualified (qualify "antei.actions" fn-sym)]
     `(antei.dsl/chain ~world-expr
                       (fn [world#]
-                        (-> (~qualified world# ~@args)
+                        (-> (antei.sync/with-event-tracking
+                             (fn [] (~qualified world# ~@args)))
                             (antei.dsl/chain antei.stabilize/stabilize!))))))
 
 
