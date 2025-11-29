@@ -1,23 +1,16 @@
 (ns antei.dsl
-  "Macros for the UI integration DSL.
+  "Macros for the integration testing DSL.
 
-  These macros keep test bodies declarative by automatically threading
-  the world through actions and assertions while handling async results."
-  #?(:cljs (:require [antei.sync]
-                     [antei.stabilize])))
+  Provides macros for threading world through actions, assertions, and side-effects."
+  (:require [clojure.string :as str]))
 
-(defn- ensure-list
-  "Ensure the form is a list so we can destructure the function call.
-
-  Throws with a helpful error if not."
-  [form kind]
-  (when-not (and (seq? form) (seq form))
-    (throw (ex-info (str kind " form must be a non-empty list")
-                    {:form form})))
-  form)
+(defn- ensure-list [x label]
+  (if (list? x)
+    x
+    (throw (ex-info (str label " must be a list") {:value x}))))
 
 (defn- qualify
-  "Qualify `sym` with `ns-name`."
+  "If `sym` has no namespace, qualify it with `ns-name`."
   [ns-name sym]
   (if (namespace sym)
     sym
@@ -36,17 +29,40 @@
   After all events complete, automatically stabilizes the world to ensure:
   - Re-frame subscriptions have propagated
   - Components have re-rendered with new state
-  - DOM queries will see updated elements"
+  - DOM queries will see updated elements
+
+  Args may be promises (e.g., from query functions) - they will be automatically
+  awaited before the action executes."
   [world-expr call]
   (let [call (ensure-list call "Action")
         fn-sym (first call)
         args (rest call)
         qualified (qualify "antei.actions" fn-sym)]
-    `(antei.dsl/chain ~world-expr
-                      (fn [world#]
-                        (-> (antei.sync/with-event-tracking
-                             (fn [] (~qualified world# ~@args)))
-                            (antei.dsl/chain antei.stabilize/stabilize!))))))
+    (if (empty? args)
+      ;; No args - call action directly
+      `(antei.dsl/chain ~world-expr
+                        (fn [world#]
+                          (-> (antei.sync/with-event-tracking
+                               (fn [] (~qualified world#)))
+                              (antei.dsl/chain antei.stabilize/stabilize!))))
+      ;; Has args - resolve them first
+      (let [arg-count (count args)
+            arg-syms (vec (repeatedly arg-count gensym))
+            resolved-sym (gensym "resolved-array")]
+        `(antei.dsl/chain ~world-expr
+                          (fn [world#]
+                            ;; Resolve all args (in case any are promises from queries)
+                            (-> (js/Promise.all
+                                 (cljs.core/array ~@(map (fn [arg] `(antei.dsl/->promise ~arg))
+                                                         args)))
+                                (.then (fn [~resolved-sym]
+                                         (let [~@(mapcat (fn [sym idx]
+                                                          [sym `(aget ~resolved-sym ~idx)])
+                                                        arg-syms
+                                                        (range arg-count))]
+                                           (antei.sync/with-event-tracking
+                                            (fn [] (~qualified world# ~@arg-syms))))))
+                                (antei.dsl/chain antei.stabilize/stabilize!))))))))
 
 
 (defmacro check

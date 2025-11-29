@@ -93,23 +93,56 @@
       (fn [w] (query-by-text w text))
       merged-opts))))
 
-(defn by-label [world label]
-  (call-query world :getByLabelText label))
-
 (defn query-by-label [world label]
   (call-query world :queryByLabelText label))
 
-(defn by-placeholder [world placeholder]
-  (call-query world :getByPlaceholderText placeholder))
+(defn by-label
+  "Find element by label text.
+
+   Now async-aware with retry: Returns promise that resolves when element appears.
+   Uses fast-path optimization - returns immediately if element already exists."
+  ([world label]
+   (by-label world label {}))
+  ([world label opts]
+   (let [merged-opts (merge {:timeout 3000} opts)]
+     (async/wait-for-element
+      world
+      (fn [w] (query-by-label w label))
+      merged-opts))))
 
 (defn query-by-placeholder [world placeholder]
   (call-query world :queryByPlaceholderText placeholder))
 
-(defn by-test-id [world test-id]
-  (call-query world :getByTestId test-id))
+(defn by-placeholder
+  "Find element by placeholder text.
+
+   Now async-aware with retry: Returns promise that resolves when element appears.
+   Uses fast-path optimization - returns immediately if element already exists."
+  ([world placeholder]
+   (by-placeholder world placeholder {}))
+  ([world placeholder opts]
+   (let [merged-opts (merge {:timeout 3000} opts)]
+     (async/wait-for-element
+      world
+      (fn [w] (query-by-placeholder w placeholder))
+      merged-opts))))
 
 (defn query-by-test-id [world test-id]
   (call-query world :queryByTestId test-id))
+
+(defn by-test-id
+  "Find element by test ID.
+
+   Now async-aware with retry: Returns promise that resolves when element appears.
+   Uses fast-path optimization - returns immediately if element already exists."
+  ([world test-id]
+   (by-test-id world test-id {}))
+  ([world test-id opts]
+   (let [merged-opts (merge {:timeout 3000} opts)]
+     (async/wait-for-element
+      world
+      (fn [w] (query-by-test-id w test-id))
+      merged-opts))))
 
 ;; =============================================================================
 ;; Async Queries (Auto-retry)
@@ -148,7 +181,7 @@
 ;; CSS Selector Queries (Fallback)
 ;; =============================================================================
 
-(defn by-selector [world selector]
+(defn query-by-selector [world selector]
   (let [container (:container world)
         from-container (when container
                           (j/call container :querySelector selector))
@@ -156,7 +189,21 @@
                         (j/call js/document :querySelector selector))]
     (or from-container from-document)))
 
-(defn all-by-selector [world selector]
+(defn by-selector
+  "Find element by CSS selector.
+
+   Now async-aware with retry: Returns promise that resolves when element appears.
+   Uses fast-path optimization - returns immediately if element already exists."
+  ([world selector]
+   (by-selector world selector {}))
+  ([world selector opts]
+   (let [merged-opts (merge {:timeout 3000} opts)]
+     (async/wait-for-element
+      world
+      (fn [w] (query-by-selector w selector))
+      merged-opts))))
+
+(defn query-all-by-selector [world selector]
   (let [container (:container world)
         results (when container
                    (j/call container :querySelectorAll selector))]
@@ -164,6 +211,23 @@
       (and results (> (j/get results :length) 0)) results
       (exists? js/document) (j/call js/document :querySelectorAll selector)
       :else results)))
+
+(defn all-by-selector
+  "Find all elements by CSS selector.
+
+   Now async-aware with retry: Returns promise that resolves when elements appear.
+   Uses fast-path optimization - returns immediately if elements already exist."
+  ([world selector]
+   (all-by-selector world selector {}))
+  ([world selector opts]
+   (let [merged-opts (merge {:timeout 3000} opts)]
+     (async/wait-for-element
+      world
+      (fn [w]
+        (let [results (query-all-by-selector w selector)]
+          (when (and results (> (j/get results :length) 0))
+            results)))
+      merged-opts))))
 
 (defn find-by-selector
   "Find element by CSS selector asynchronously with automatic retry.
@@ -175,7 +239,7 @@
   ([world selector opts]
    (async/wait-for-element
     world
-    (fn [w] (by-selector w selector))
+    (fn [w] (query-by-selector w selector))
     opts)))
 
 

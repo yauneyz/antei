@@ -39,6 +39,14 @@
       (set! js/MouseEvent (.-MouseEvent (.-window dom)))
       (set! js/KeyboardEvent (.-KeyboardEvent (.-window dom)))
 
+      ;; React still checks older IE APIs when wiring up the value change
+      ;; polyfill, so provide harmless fallbacks to avoid runtime errors.
+      (when-let [proto (.-prototype js/HTMLElement)]
+        (when-not (.-attachEvent proto)
+          (set! (.-attachEvent proto) (fn [_ _] nil)))
+        (when-not (.-detachEvent proto)
+          (set! (.-detachEvent proto) (fn [_ _] nil))))
+
       ;; Animation frame stubs
       (set! js/requestAnimationFrame (fn [callback] (js/setTimeout callback 16)))
       (set! js/cancelAnimationFrame (fn [id] (js/clearTimeout id))))))

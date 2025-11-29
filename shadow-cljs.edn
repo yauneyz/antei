@@ -18,4 +18,12 @@
          :autorun true
          :devtools {:enabled true
                     :console {:support-color true}}
-         :ns-regexp "-test$"}}}
+         :ns-regexp "-test$"}
+
+  ;; Just the reframe sync test
+  :reframe-test {:target :node-test
+                 :output-to "out/reframe-test.js"
+                 :autorun true
+                 :devtools {:enabled true
+                            :console {:support-color true}}
+                 :namespaces [antei.reframe-sync-test]}}}

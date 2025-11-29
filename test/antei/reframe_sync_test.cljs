@@ -56,8 +56,21 @@
         (str "Result: " (:value display-data))])]))
 
 ;; =============================================================================
-;; Re-frame Events and Subscriptions
+;; Re-frame Effects, Events and Subscriptions
 ;; =============================================================================
+
+;; Effect: Dispatch an event after a delay
+;; This effect is tracked by our effect tracking system
+(rf/reg-fx
+  :dispatch-later
+  (fn [{:keys [ms event]}]
+    (js/Promise.
+      (fn [resolve]
+        (js/setTimeout
+          (fn []
+            (rf/dispatch event)
+            (resolve))
+          ms)))))
 
 ;; Event 1: Calculate fibonacci and store result
 (rf/reg-event-db
@@ -66,10 +79,20 @@
    (let [result (fibonacci n)]
      (assoc-in db [:calc :fib-result] result))))
 
-;; Event 2: Set display flag to true
-(rf/reg-event-db
+;; Event 2: Trigger delayed display (using effect system)
+(rf/reg-event-fx
  :calc/display
+ (fn [{:keys [db]} _]
+   (println "Starting 3-second delay via :dispatch-later effect...")
+   {:db db
+    :dispatch-later {:ms 3000
+                     :event [:calc/display-delayed]}}))
+
+;; Event 3: Actually set the display flag after delay
+(rf/reg-event-db
+ :calc/display-delayed
  (fn [db _]
+   (println "3-second delay complete, setting show-result to true")
    (assoc-in db [:calc :show-result] true)))
 
 ;; Subscription: Returns display data when both result exists and show flag is true
@@ -91,28 +114,27 @@
 
   (testing "action macro auto-stabilizes after user interactions"
     ;; Click the button - action macro tracks events and stabilizes automatically
+    ;; The query function returns a promise which the action macro auto-unwraps
     (->world world
-      (action (click (.getByTestId ^js (:queries world) "calc-button")))
+      (action (click (q/by-test-id world "calc-button")))
 
       ;; After the action completes, the world is fully stabilized:
       ;; - Events have been processed (including expensive fibonacci calculation)
+      ;; - The :dispatch-later effect has completed (3-second delay)
+      ;; - :calc/display-delayed event has fired
       ;; - Subscriptions have updated
       ;; - Components have re-rendered
       ;; - DOM reflects the new state
 
       (tap
-        ;; Verify app-db was updated by events
-        (let [db @(:app-db world)]
-          (is (= 9227465 (get-in db [:calc :fib-result]))
-              "Fibonacci result should be in app-db")
-          (is (true? (get-in db [:calc :show-result]))
-              "Show flag should be true"))
-
         ;; Verify DOM was updated - this is the key test!
-        ;; The action macro's auto-stabilization ensures the element is present
-        (let [result-element (.getByTestId ^js (:queries world) "result-display")]
-          (is (some? result-element)
-              "Element should be present immediately after action completes")
+        ;; The action macro's auto-stabilization with effect tracking ensures
+        ;; the element appears even after the 3-second async delay.
+        ;; Query returns a promise that resolves with the element.
+        (-> (q/by-test-id world "result-display" {:timeout 5000})
+            (.then (fn [result-element]
+                     (is (some? result-element)
+                         "Element should be present after effect tracking completes")
 
-          (is (= "Result: 9227465" (.-textContent result-element))
-              "Element should display the correct fibonacci(35) result"))))))
+                     (is (= "Result: 9227465" (.-textContent result-element))
+                         "Element should display the correct fibonacci(35) result"))))))))

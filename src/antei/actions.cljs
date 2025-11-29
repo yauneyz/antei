@@ -61,7 +61,14 @@
   [world element]
   (let [target (ensure-element world "right-click" element)]
     (driver/log-step! world (str "Right-click: " (j/get target :tagName)))
-    (invoke-user world "right-click" :click target #js {:button 2})))
+    (dsl/chain
+     (invoke-user world "right-click" :click target #js {:button 2})
+     (fn [w]
+       (when (exists? js/MouseEvent)
+         (j/call target :dispatchEvent
+                 (js/MouseEvent. "contextmenu" #js {:bubbles true
+                                                    :button 2})))
+       (dsl/->promise w)))))
 
 ;; =============================================================================
 ;; Keyboard Actions
@@ -79,7 +86,12 @@
   [world element]
   (let [target (ensure-element world "clear-input" element)]
     (driver/log-step! world "Clear input")
-    (invoke-user world "clear-input" :clear target)))
+    (when (j/get target :focus)
+      (j/call target :focus))
+    (j/assoc! target :value "")
+    (doseq [type ["input" "change"]]
+      (j/call target :dispatchEvent (js/Event. type #js {:bubbles true})))
+    (dsl/->promise world)))
 
 (defn press-key
   "Press a keyboard key (e.g. \"Enter\", \"Escape\", \"Tab\")."
