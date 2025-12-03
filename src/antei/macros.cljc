@@ -1,6 +1,71 @@
 (ns antei.macros
   "Macros for integration testing UI components.")
 
+(defn- action-or-check? [form]
+  "Check if a form is an action or check call."
+  (and (seq? form)
+       (symbol? (first form))
+       (contains? #{'action 'check} (first form))))
+
+(defn- testing-block? [form]
+  "Check if a form is a testing block."
+  (and (seq? form)
+       (symbol? (first form))
+       (= 'testing (first form))))
+
+(defn- let-block? [form]
+  "Check if a form is a let block."
+  (and (seq? form)
+       (symbol? (first form))
+       (= 'let (first form))))
+
+(declare transform-body)
+
+(defn- transform-form
+  "Transform a single form according to the auto-threading rules."
+  [form]
+  (cond
+    ;; action and check: keep as-is
+    (action-or-check? form)
+    form
+
+    ;; testing blocks: wrap with tap and recursively transform body
+    (testing-block? form)
+    (let [[_ desc & body] form
+          threaded-body (transform-body body)]
+      (list 'antei.dsl/tap
+            (list 'testing desc threaded-body)))
+
+    ;; let blocks: wrap with tap and recursively transform body
+    (let-block? form)
+    (let [[_ bindings & body] form
+          threaded-body (transform-body body)]
+      (list 'antei.dsl/tap
+            (list 'let bindings threaded-body)))
+
+    ;; everything else: wrap with tap for side effects
+    :else
+    (list 'antei.dsl/tap form)))
+
+(defn- transform-body
+  "Transform the body forms to auto-thread world through them.
+   Manually inline what ->world does to avoid macro expansion issues."
+  [body]
+  (let [transformed-forms (map transform-form body)
+        initial '(antei.dsl/realize world)]
+    (reduce (fn [acc step]
+              (if (and (seq? step)
+                       (or (= 'action (first step))
+                           (= 'check (first step))))
+                ;; For action/check, thread world through
+                (list* (first step) acc (rest step))
+                ;; For other forms (tap), just chain
+                (if (seq? step)
+                  (list* (first step) acc (rest step))
+                  (list step acc))))
+            initial
+            transformed-forms)))
+
 (defmacro defantei
   "Define a UI integration test with re-frame synchronization.
 
@@ -36,7 +101,8 @@
 
            ;; The action macro handles event tracking and stabilization
            ;; Events are tracked and must complete before stabilize! runs
-           (-> (do ~@body)
+           ;; Body is automatically transformed to thread world through actions/checks
+           (-> ~(transform-body body)
                (antei.dsl/->promise)
                (.then (fn [result#]
                        (antei.driver/cleanup-world! ~'world)

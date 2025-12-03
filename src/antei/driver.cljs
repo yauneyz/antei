@@ -54,6 +54,7 @@
 ;; Ensure re-frame logging/interceptors are installed once per test run.
 (defonce ^:private env-initialized?
   (do
+    (setup-jsdom!)
     (rf-log/install!)
     ;; (subs-agg/initialize)
     true))

@@ -1,29 +1,29 @@
-{:deps {:aliases [:dev]}
-
- :dev-http {8081 "resources/public/"}
-
- :npm-deps {"jsdom" "^23.0.0"
-            "@testing-library/react" "^14.0.0"
-            "@testing-library/user-event" "^14.5.1"
-            "@testing-library/dom" "^9.3.3"}
-
- :nrepl {:port 8778
-         :middleware [refactor-nrepl.middleware/wrap-refactor
-                      cider.nrepl/cider-middleware]}
-
- :builds
- {;; Unit tests for antei itself
-  :test {:target :node-test
-         :output-to "out/antei-tests.js"
-         :autorun true
-         :devtools {:enabled true
-                    :console {:support-color true}}
-         :ns-regexp "-test$"}
-
-  ;; Just the reframe sync test
-  :reframe-test {:target :node-test
-                 :output-to "out/reframe-test.js"
-                 :autorun true
-                 :devtools {:enabled true
-                            :console {:support-color true}}
-                 :namespaces [antei.reframe-sync-test]}}}
+{:builds {;; Unit tests for antei itself
+          :test {:autorun true,
+                 :devtools {:console {:support-color true}, :enabled true},
+                 :ns-regexp "-test$",
+                 :output-to "out/antei-tests.js",
+                 :preloads [antei.driver],
+                 :target :node-test},
+          :test-app {:autorun true,
+                     :devtools {:console {:support-color true}, :enabled true},
+                     :namespaces [antei.actions-queries-test],
+                     :output-to "out/antei-tests.js",
+                     :preloads [antei.driver],
+                     :target :node-test},
+          ;; Just the reframe sync test
+          :test-reframe {:autorun true,
+                         :devtools {:console {:support-color true},
+                                    :enabled true},
+                         :namespaces [antei.reframe-sync-test],
+                         :output-to "out/reframe-test.js",
+                         :target :node-test}},
+ :deps {:aliases [:dev]},
+ :dev-http {8081 "resources/public/"},
+ :npm-deps {"@testing-library/dom" "^10.0.0",
+            "@testing-library/react" "^16.0.0",
+            "@testing-library/user-event" "^14.5.1",
+            "jsdom" "^23.0.0"},
+ :nrepl {:middleware [refactor-nrepl.middleware/wrap-refactor
+                      cider.nrepl/cider-middleware],
+         :port 8778}}

@@ -13,7 +13,7 @@
    3. Query for result element - should be found immediately"
   (:require [cljs.test :refer-macros [is testing]]
             [antei.macros :refer-macros [defantei]]
-            [antei.dsl :refer-macros [->world action tap]]
+            [antei.dsl :refer-macros [action]]
             [antei.sync]
             [antei.stabilize]
             [antei.rf-interceptor]
@@ -115,26 +115,24 @@
   (testing "action macro auto-stabilizes after user interactions"
     ;; Click the button - action macro tracks events and stabilizes automatically
     ;; The query function returns a promise which the action macro auto-unwraps
-    (->world world
-      (action (click (q/by-test-id world "calc-button")))
+    (action (click (q/by-test-id world "calc-button")))
 
-      ;; After the action completes, the world is fully stabilized:
-      ;; - Events have been processed (including expensive fibonacci calculation)
-      ;; - The :dispatch-later effect has completed (3-second delay)
-      ;; - :calc/display-delayed event has fired
-      ;; - Subscriptions have updated
-      ;; - Components have re-rendered
-      ;; - DOM reflects the new state
+    ;; After the action completes, the world is fully stabilized:
+    ;; - Events have been processed (including expensive fibonacci calculation)
+    ;; - The :dispatch-later effect has completed (3-second delay)
+    ;; - :calc/display-delayed event has fired
+    ;; - Subscriptions have updated
+    ;; - Components have re-rendered
+    ;; - DOM reflects the new state
 
-      (tap
-        ;; Verify DOM was updated - this is the key test!
-        ;; The action macro's auto-stabilization with effect tracking ensures
-        ;; the element appears even after the 3-second async delay.
-        ;; Query returns a promise that resolves with the element.
-        (-> (q/by-test-id world "result-display" {:timeout 5000})
-            (.then (fn [result-element]
-                     (is (some? result-element)
-                         "Element should be present after effect tracking completes")
+    ;; Verify DOM was updated - this is the key test!
+    ;; The action macro's auto-stabilization with effect tracking ensures
+    ;; the element appears even after the 3-second async delay.
+    ;; Query returns a promise that resolves with the element.
+    (-> (q/by-test-id world "result-display" {:timeout 5000})
+        (.then (fn [result-element]
+                 (is (some? result-element)
+                     "Element should be present after effect tracking completes")
 
-                     (is (= "Result: 9227465" (.-textContent result-element))
-                         "Element should display the correct fibonacci(35) result"))))))))
+                 (is (= "Result: 9227465" (.-textContent result-element))
+                     "Element should display the correct fibonacci(35) result"))))))
