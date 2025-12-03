@@ -13,7 +13,7 @@
    3. Query for result element - should be found immediately"
   (:require [cljs.test :refer-macros [is testing]]
             [antei.macros :refer-macros [defantei]]
-            [antei.dsl :refer-macros [action]]
+            [antei.dsl :as dsl :refer-macros [action]]
             [antei.sync]
             [antei.stabilize]
             [antei.rf-interceptor]

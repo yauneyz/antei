@@ -2,7 +2,10 @@
   (:require [clojure.string :as str]
             [cljs.test :refer-macros [is testing]]
             [antei.macros :refer-macros [defantei]]
-            [antei.dsl :refer-macros [action check]]
+            [antei.dsl :as dsl :refer-macros [action check]]
+            [antei.stabilize]
+            [antei.sync]
+            [antei.actions]
             [antei.fixture.app :as fixture]
             [antei.queries :as q]))
 
@@ -152,10 +155,14 @@
     (action (type-text (by-label world "Task Name") "Query Task"))
     (action (click (by-test-id world "add-task-button")))
     (testing "CSS selector helpers"
-      (let [first-task (q/by-selector world ".task-item")
-            all-tasks (q/all-by-selector world ".task-item")]
-        (is (= "Query Task (normal)" (.-textContent first-task)))
-        (is (= 1 (.-length all-tasks)))))
+      (-> (js/Promise.all
+           #js [(q/by-selector world ".task-item")
+                (q/all-by-selector world ".task-item")])
+          (.then (fn [results]
+                   (let [first-task (aget results 0)
+                         all-tasks (aget results 1)]
+                     (is (= "Query Task (normal)" (.-textContent first-task)))
+                     (is (= 1 (.-length all-tasks))))))))
     (testing "async text helper"
       (-> (q/by-text world "Query Task (normal)")
           (.then (fn [el]
