@@ -17,6 +17,21 @@
             [antei.async :as async]))
 
 ;; =============================================================================
+;; Helpers
+;; =============================================================================
+
+(defn- get-text-content
+  "Get text content from element, using value property for form inputs.
+
+  For input, textarea, and select elements, typed text is stored in the value
+  property, not textContent."
+  [element]
+  (let [tag-name (some-> element (j/get :tagName) (.toLowerCase))]
+    (if (contains? #{"input" "textarea" "select"} tag-name)
+      (j/get element :value)
+      (j/get element :textContent))))
+
+;; =============================================================================
 ;; Presence Assertions
 ;; =============================================================================
 
@@ -145,7 +160,7 @@
           world
           (fn [w]
             (when-let [element (element-or-test-id-or-query-fn w)]
-              (let [actual-text (j/get element :textContent)]
+              (let [actual-text (get-text-content element)]
                 (when (.includes actual-text expected-text)
                   element))))
           (merge {:description (str "element with text \"" expected-text "\"")} opts))
@@ -161,7 +176,7 @@
 
      ;; Element provided directly - check immediately
      :else
-     (let [actual-text (j/get element-or-test-id-or-query-fn :textContent)
+     (let [actual-text (get-text-content element-or-test-id-or-query-fn)
            has-text? (.includes actual-text expected-text)]
        (is has-text? (str "Element should contain text: \"" expected-text "\""))
        (if has-text?

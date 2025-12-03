@@ -163,7 +163,10 @@
     [:textarea {:id "notes-field"
                 :data-testid "note-field"
                 :value (:notes form)
-                :on-change #(rf/dispatch [::set-form-field :notes (.. % -target -value)])}]
+                :on-change #(rf/dispatch [::set-form-field :notes (.. % -target -value)])
+                :on-input #(rf/dispatch [::set-form-field :notes (.. % -target -value)])
+                :on-focus #(rf/dispatch [::record-focus :note-field])
+                :on-blur #(rf/dispatch [::record-blur :note-field])}]
 
     [:label {:for "priority-select"} "Priority"]
     [:select {:id "priority-select"
@@ -187,6 +190,7 @@
              :placeholder "Search tasks"
              :value search
              :on-change #(rf/dispatch [::set-search (.. % -target -value)])
+             :on-input #(rf/dispatch [::set-search (.. % -target -value)])
              :on-focus #(rf/dispatch [::record-focus :search])
              :on-blur #(rf/dispatch [::record-blur :search])}]
 
@@ -281,7 +285,12 @@
    (when (:open? dialog)
      [:div {:role "dialog"
             :aria-label "Task details"
-            :data-testid "task-dialog"}
+            :data-testid "task-dialog"
+            :tab-index -1
+            :ref (fn [el] (when el (.focus el)))
+            :on-key-down (fn [e]
+                           (when (= "Escape" (.-key e))
+                             (rf/dispatch [::close-dialog])))}
       [:p {:data-testid "dialog-message"} (:message dialog)]
       [:button {:type "button"
                 :on-click #(rf/dispatch [::close-dialog])}

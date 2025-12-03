@@ -3,7 +3,8 @@
     "allow": [
       "Bash(cat:*)",
       "Bash(npx shadow-cljs:*)",
-      "Bash(node -e:*)"
+      "Bash(node -e:*)",
+      "WebSearch"
     ],
     "deny": [],
     "ask": []

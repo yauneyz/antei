@@ -111,9 +111,9 @@
                (.catch (fn [e#]
                         (let [formatted-error# (antei.driver/format-error e#)]
                           (js/console.error formatted-error#)
+                          (cljs.test/is false (str "Test failed: " (.-message e#)))
                           (antei.driver/cleanup-world! ~'world)
-                          (done#)
-                          (throw e#))))))))))
+                          (done#))))))))))
 
 (defmacro is-present
   "Assert that an element is present in the DOM."
