@@ -274,8 +274,14 @@
       (.then (fn [element]
                (let [target (ensure-element world "fill-input" element)]
                  (driver/log-step! world (str "Fill input: \"" text "\""))
-                 (dsl/chain (clear-input world target)
-                            (fn [w] (type-text w target text))))))))
+                 ;; Clear the input directly
+                 (when (j/get target :focus)
+                   (j/call target :focus))
+                 (j/assoc! target :value "")
+                 (doseq [type ["input" "change"]]
+                   (j/call target :dispatchEvent (js/Event. type #js {:bubbles true})))
+                 ;; Then type text
+                 (invoke-user world "fill-input" :type target text))))))
 
 (defn click-and-type
   "Click on an element and type text.
@@ -288,8 +294,10 @@
   (-> (q/resolve-element world element-or-test-id)
       (.then (fn [element]
                (let [target (ensure-element world "click-and-type" element)]
-                 (dsl/chain (click world target)
-                            (fn [w] (type-text w target text))))))))
+                 ;; Click then type directly without re-resolving
+                 (-> (invoke-user world "click" :click target)
+                     (.then (fn [w]
+                              (invoke-user w "type" :type target text)))))))))
 
 ;; =============================================================================
 ;; Wait Actions

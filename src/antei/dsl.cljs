@@ -3,7 +3,9 @@
 
   These helpers keep the world threading ergonomic while actions
   return promises."
-  (:require [applied-science.js-interop :as j]))
+  (:require [applied-science.js-interop :as j]
+            [antei.stabilize]
+            [antei.sync]))
 
 (defn promise? [v]
   (instance? js/Promise v))
