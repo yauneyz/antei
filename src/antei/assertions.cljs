@@ -28,17 +28,24 @@
 
    Args:
    - world: World map
-   - element-or-query-fn: DOM element, or function that takes world and returns element
+   - element-or-test-id-or-query-fn: DOM element, test-id string, or function that takes world and returns element
    - hint: Optional hint for error message
 
    Returns: js/Promise that resolves with world when element is present"
-  ([world element-or-query-fn]
-   (present? world element-or-query-fn nil))
-  ([world element-or-query-fn hint]
-   (driver/log-step! world (str "Assert present: " (or hint "element")))
-   (if (fn? element-or-query-fn)
+  ([world element-or-test-id-or-query-fn]
+   (present? world element-or-test-id-or-query-fn nil))
+  ([world element-or-test-id-or-query-fn hint]
+   (driver/log-step! world (str "Assert present: " (or hint element-or-test-id-or-query-fn "element")))
+   (cond
+     ;; String test-id provided - convert to query function
+     (string? element-or-test-id-or-query-fn)
+     (present? world
+               (fn [w] (q/query-by-test-id w element-or-test-id-or-query-fn))
+               (or hint element-or-test-id-or-query-fn))
+
      ;; Query function provided - use async retry
-     (-> (async/wait-for-element world element-or-query-fn {:description (or hint "element")})
+     (fn? element-or-test-id-or-query-fn)
+     (-> (async/wait-for-element world element-or-test-id-or-query-fn {:description (or hint "element")})
          (.then (fn [element]
                   (is element (str "Element should be present" (when hint (str ": " hint))))
                   world))
@@ -48,10 +55,12 @@
                            (str "Element not found" (when hint (str ": " hint)))
                            {:query hint
                             :error (.-message e)})))))
+
      ;; Element provided directly - check immediately (fast path)
+     :else
      (do
-       (is element-or-query-fn (str "Element should be present" (when hint (str ": " hint))))
-       (if element-or-query-fn
+       (is element-or-test-id-or-query-fn (str "Element should be present" (when hint (str ": " hint))))
+       (if element-or-test-id-or-query-fn
          (js/Promise.resolve world)
          (throw (driver/create-test-error
                  world
@@ -63,21 +72,42 @@
 
    Args:
    - world: World map
-   - element: DOM element (should be nil)
+   - element-or-test-id-or-query-fn: DOM element (should be nil), test-id string, or query function
    - hint: Optional hint for error message
 
    Returns: World (unchanged)"
-  ([world element]
-   (absent? world element nil))
-  ([world element hint]
-   (driver/log-step! world (str "Assert absent: " (or hint "element")))
-   (when element
-     (throw (driver/create-test-error
-             world
-             (str "Element should not exist" (when hint (str ": " hint)))
-             {:query hint
-              :found element})))
-   world))
+  ([world element-or-test-id-or-query-fn]
+   (absent? world element-or-test-id-or-query-fn nil))
+  ([world element-or-test-id-or-query-fn hint]
+   (driver/log-step! world (str "Assert absent: " (or hint element-or-test-id-or-query-fn "element")))
+   (cond
+     ;; String test-id provided - convert to query function
+     (string? element-or-test-id-or-query-fn)
+     (absent? world
+              (fn [w] (q/query-by-test-id w element-or-test-id-or-query-fn))
+              (or hint element-or-test-id-or-query-fn))
+
+     ;; Query function provided - call it
+     (fn? element-or-test-id-or-query-fn)
+     (let [element (element-or-test-id-or-query-fn world)]
+       (when element
+         (throw (driver/create-test-error
+                 world
+                 (str "Element should not exist" (when hint (str ": " hint)))
+                 {:query hint
+                  :found element})))
+       world)
+
+     ;; Element provided directly
+     :else
+     (do
+       (when element-or-test-id-or-query-fn
+         (throw (driver/create-test-error
+                 world
+                 (str "Element should not exist" (when hint (str ": " hint)))
+                 {:query hint
+                  :found element-or-test-id-or-query-fn})))
+       world))))
 
 
 ;; =============================================================================
@@ -92,21 +122,29 @@
 
    Args:
    - world: World map
-   - element-or-query-fn: DOM element, or function that takes world and returns element
+   - element-or-test-id-or-query-fn: DOM element, test-id string, or function that takes world and returns element
    - expected-text: Text to check for
    - opts: Optional map with :timeout (default 3000ms)
 
    Returns: js/Promise that resolves with world when text is present"
-  ([world element-or-query-fn expected-text]
-   (has-text? world element-or-query-fn expected-text {}))
-  ([world element-or-query-fn expected-text opts]
+  ([world element-or-test-id-or-query-fn expected-text]
+   (has-text? world element-or-test-id-or-query-fn expected-text {}))
+  ([world element-or-test-id-or-query-fn expected-text opts]
    (driver/log-step! world (str "Assert has text: \"" expected-text "\""))
-   (if (fn? element-or-query-fn)
+   (cond
+     ;; String test-id provided - convert to query function
+     (string? element-or-test-id-or-query-fn)
+     (has-text? world
+                (fn [w] (q/query-by-test-id w element-or-test-id-or-query-fn))
+                expected-text
+                opts)
+
      ;; Query function provided - use async retry
+     (fn? element-or-test-id-or-query-fn)
      (-> (async/wait-for-condition
           world
           (fn [w]
-            (when-let [element (element-or-query-fn w)]
+            (when-let [element (element-or-test-id-or-query-fn w)]
               (let [actual-text (j/get element :textContent)]
                 (when (.includes actual-text expected-text)
                   element))))
@@ -120,8 +158,10 @@
                            (str "Element does not contain text: \"" expected-text "\"")
                            {:expected expected-text
                             :error (.-message e)})))))
+
      ;; Element provided directly - check immediately
-     (let [actual-text (j/get element-or-query-fn :textContent)
+     :else
+     (let [actual-text (j/get element-or-test-id-or-query-fn :textContent)
            has-text? (.includes actual-text expected-text)]
        (is has-text? (str "Element should contain text: \"" expected-text "\""))
        (if has-text?
@@ -259,34 +299,58 @@
 
    Args:
    - world: World map
-   - element: DOM checkbox/radio element
+   - element-or-test-id: DOM checkbox/radio element or test-id string
 
-   Returns: World (unchanged)"
-  [world element]
+   Returns: World (unchanged) or js/Promise of world"
+  [world element-or-test-id]
   (driver/log-step! world "Assert checked")
-  (when-not (j/get element :checked)
-    (throw (driver/create-test-error
-            world
-            "Element is not checked"
-            {:checked false})))
-  world)
+  (if (string? element-or-test-id)
+    ;; String test-id provided - resolve to element first
+    (-> (q/by-test-id world element-or-test-id)
+        (.then (fn [element]
+                 (when-not (j/get element :checked)
+                   (throw (driver/create-test-error
+                           world
+                           "Element is not checked"
+                           {:checked false})))
+                 world)))
+    ;; Element provided directly
+    (do
+      (when-not (j/get element-or-test-id :checked)
+        (throw (driver/create-test-error
+                world
+                "Element is not checked"
+                {:checked false})))
+      (js/Promise.resolve world))))
 
 (defn unchecked?
   "Assert that a checkbox/radio is NOT checked.
 
    Args:
    - world: World map
-   - element: DOM checkbox/radio element
+   - element-or-test-id: DOM checkbox/radio element or test-id string
 
-   Returns: World (unchanged)"
-  [world element]
+   Returns: World (unchanged) or js/Promise of world"
+  [world element-or-test-id]
   (driver/log-step! world "Assert unchecked")
-  (when (j/get element :checked)
-    (throw (driver/create-test-error
-            world
-            "Element is checked (expected unchecked)"
-            {:checked true})))
-  world)
+  (if (string? element-or-test-id)
+    ;; String test-id provided - resolve to element first
+    (-> (q/by-test-id world element-or-test-id)
+        (.then (fn [element]
+                 (when (j/get element :checked)
+                   (throw (driver/create-test-error
+                           world
+                           "Element is checked (expected unchecked)"
+                           {:checked true})))
+                 world)))
+    ;; Element provided directly
+    (do
+      (when (j/get element-or-test-id :checked)
+        (throw (driver/create-test-error
+                world
+                "Element is checked (expected unchecked)"
+                {:checked true})))
+      (js/Promise.resolve world))))
 
 (defn disabled?
   "Assert that an element is disabled.

@@ -275,3 +275,51 @@
     (some? (apply query-fn world args))
     (catch js/Error _
       false)))
+
+(defn resolve-element
+  "Resolve element-or-test-id to a DOM element.
+
+   - If string: query by test-id (returns promise with retry)
+   - If function: call with world and return result (wrapped in promise)
+   - If element: return immediately (wrapped in promise for consistency)
+
+   This enables a simpler API where users can pass test-id strings directly:
+     (action (click \"my-button\"))
+   Instead of:
+     (action (click (by-test-id world \"my-button\")))"
+  [world element-or-test-id-or-fn]
+  (cond
+    ;; String test-id provided - resolve to element with retry
+    (string? element-or-test-id-or-fn)
+    (by-test-id world element-or-test-id-or-fn)
+
+    ;; Query function provided - call it and wrap result
+    (fn? element-or-test-id-or-fn)
+    (js/Promise.resolve (element-or-test-id-or-fn world))
+
+    ;; Element provided directly - wrap in promise for consistency
+    :else
+    (js/Promise.resolve element-or-test-id-or-fn)))
+
+(defn resolve-element-sync
+  "Synchronously resolve element-or-test-id to a DOM element.
+
+   - If string: query by test-id (no retry - returns immediately)
+   - If function: call with world and return result
+   - If element: return immediately
+
+   Use this for synchronous operations like assertions that need
+   immediate results (with retry logic handled separately)."
+  [world element-or-test-id-or-fn]
+  (cond
+    ;; String test-id provided - query without retry
+    (string? element-or-test-id-or-fn)
+    (query-by-test-id world element-or-test-id-or-fn)
+
+    ;; Query function provided - call it
+    (fn? element-or-test-id-or-fn)
+    (element-or-test-id-or-fn world)
+
+    ;; Element provided directly - return as-is
+    :else
+    element-or-test-id-or-fn))
